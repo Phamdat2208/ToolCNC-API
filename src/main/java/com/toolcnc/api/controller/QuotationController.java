@@ -1,7 +1,9 @@
 package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.QuotationRequest;
+import com.toolcnc.api.model.Product;
 import com.toolcnc.api.model.Quotation;
+import com.toolcnc.api.repository.ProductRepository;
 import com.toolcnc.api.repository.QuotationRepository;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +25,9 @@ public class QuotationController {
     private QuotationRepository quotationRepository;
 
     @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
     private com.toolcnc.api.repository.UserRepository userRepository;
 
     private com.toolcnc.api.model.User getAuthenticatedUser(org.springframework.security.core.Authentication auth) {
@@ -33,13 +38,19 @@ public class QuotationController {
 
     @PostMapping("/public/quotations")
     public ResponseEntity<?> submitQuotation(@Valid @RequestBody QuotationRequest request) {
+        // Security fix: Resolve product from database to prevent Data Spoofing and Stored XSS via productName
+        Product product = productRepository.findById(request.getProductId()).orElse(null);
+        if (product == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Sản phẩm không tồn tại."));
+        }
+
         Quotation quotation = Quotation.builder()
                 .customerName(request.getCustomerName())
                 .customerEmail(request.getCustomerEmail())
                 .customerPhone(request.getCustomerPhone())
                 .companyName(request.getCompanyName())
                 .productId(request.getProductId())
-                .productName(request.getProductName())
+                .productName(product.getName()) // Secure: resolved from DB, not from client input
                 .variantId(request.getVariantId())
                 .quantity(request.getQuantity())
                 .note(request.getNote())

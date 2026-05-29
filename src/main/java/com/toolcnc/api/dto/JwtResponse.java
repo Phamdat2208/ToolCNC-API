@@ -13,4 +13,5 @@ public class JwtResponse {
     private String token;
     private String username;
     private String role;
+    private String status;
 }

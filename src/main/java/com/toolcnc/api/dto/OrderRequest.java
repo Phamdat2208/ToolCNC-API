@@ -20,6 +20,6 @@ public class OrderRequest {
         private Long productId;
         private Long variantId;
         private int quantity;
-        private double unitPrice;
+        // unitPrice is intentionally removed: price must be resolved from the database on the server side
     }
 }

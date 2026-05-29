@@ -106,16 +106,20 @@ public class OrderController {
                     productRepository.save(product);
                 }
 
+                // Security fix: Resolve authoritative unit price from the database.
+                // The client-submitted unitPrice is completely ignored to prevent Price Tampering.
+                BigDecimal authoritativeUnitPrice = resolveUnitPrice(product, itemDto.getVariantId());
+
                 OrderItem item = OrderItem.builder()
                         .productId(itemDto.getProductId())
                         .variantId(itemDto.getVariantId())
                         .quantity(itemDto.getQuantity())
-                        .unitPrice(BigDecimal.valueOf(itemDto.getUnitPrice()))
+                        .unitPrice(authoritativeUnitPrice)
                         .build();
                         
                 newOrder.add(item);
                 totalQty += itemDto.getQuantity();
-                totalPrice = totalPrice.add(BigDecimal.valueOf(itemDto.getUnitPrice() * itemDto.getQuantity()));
+                totalPrice = totalPrice.add(authoritativeUnitPrice.multiply(BigDecimal.valueOf(itemDto.getQuantity())));
             }
         }
         
@@ -457,5 +461,18 @@ public class OrderController {
         result.put("items", items);
 
         return ResponseEntity.ok(result);
+    }
+    /**
+     * Resolves the authoritative unit price for an order item from the database.
+     * If the item has a variant, the variant price is used; otherwise the product base price is used.
+     * This method is the single source of truth for pricing and prevents Price Tampering attacks.
+     */
+    private BigDecimal resolveUnitPrice(Product product, Long variantId) {
+        if (variantId != null) {
+            return productVariantRepository.findById(variantId)
+                    .map(ProductVariant::getPrice)
+                    .orElse(product.getPrice());
+        }
+        return product.getPrice();
     }
 }

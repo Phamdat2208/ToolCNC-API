@@ -6,6 +6,7 @@ import com.toolcnc.api.dto.ProfileUpdateRequest;
 import com.toolcnc.api.dto.RegisterRequest;
 import com.toolcnc.api.model.Role;
 import com.toolcnc.api.model.User;
+import com.toolcnc.api.model.UserStatus;
 import com.toolcnc.api.repository.UserRepository;
 import com.toolcnc.api.security.CustomUserDetailsService;
 import com.toolcnc.api.security.JwtUtil;
@@ -62,6 +63,7 @@ public class AuthController {
                 .email(registerRequest.getEmail())
                 .password(passwordEncoder.encode(registerRequest.getPassword()))
                 .role(Role.CUSTOMER) // Default role
+            .status(UserStatus.ACTIVE)
                 .build();
 
         userRepository.save(user);
@@ -79,6 +81,12 @@ public class AuthController {
         }
 
         User user = userOpt.get();
+        if (user.getStatus() == UserStatus.LOCKED) {
+            return ResponseEntity.status(403).body(Map.of("message", "Tài khoản đã bị khóa"));
+        }
+        if (user.getStatus() == UserStatus.DELETED) {
+            return ResponseEntity.status(404).body(Map.of("message", "User not found"));
+        }
         final org.springframework.security.core.userdetails.UserDetails userDetails = 
             userDetailsService.loadUserByUsername(user.getUsername());
             
@@ -101,6 +109,7 @@ public class AuthController {
                 .token(jwt)
                 .username(user.getUsername())
                 .role(user.getRole().name())
+                .status(user.getStatus().name())
                 .build());
     }
 
@@ -132,7 +141,8 @@ public class AuthController {
             "email", user.getEmail(),
             "fullName", user.getFullName() != null ? user.getFullName() : "",
             "phone", user.getPhone() != null ? user.getPhone() : "",
-            "role", user.getRole().name()
+            "role", user.getRole().name(),
+            "status", user.getStatus() != null ? user.getStatus().name() : ""
         ));
     }
 

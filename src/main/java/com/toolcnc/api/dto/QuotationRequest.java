@@ -30,8 +30,7 @@ public class QuotationRequest {
     @NotNull(message = "ID sản phẩm không được để trống")
     private Long productId;
 
-    @NotBlank(message = "Tên sản phẩm không được để trống")
-    private String productName;
+    // productName is intentionally removed: must be resolved from the database on the server side to prevent Data Spoofing
 
     private Long variantId;
 
