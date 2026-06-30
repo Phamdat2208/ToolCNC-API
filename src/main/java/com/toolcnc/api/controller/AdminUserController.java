@@ -5,6 +5,10 @@ import com.toolcnc.api.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,9 +27,21 @@ public class AdminUserController {
     private UserRepository userRepository;
 
     @GetMapping
-    public ResponseEntity<List<User>> getAllUsers() {
-        // Find all will automatically ignore the password field due to @JsonIgnore in User class
-        return ResponseEntity.ok(userRepository.findAll());
+    public ResponseEntity<Page<User>> getAllUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String status) {
+        Pageable pageable = PageRequest.of(page, size);
+        if (status == null || "ALL".equalsIgnoreCase(status)) {
+            return ResponseEntity.ok(userRepository.findAll(pageable));
+        } else {
+            try {
+                com.toolcnc.api.model.UserStatus userStatus = com.toolcnc.api.model.UserStatus.valueOf(status.toUpperCase());
+                return ResponseEntity.ok(userRepository.findByStatus(userStatus, pageable));
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().build();
+            }
+        }
     }
 
     @PostMapping("/{id}/lock")
