@@ -13,6 +13,8 @@ public class OrderRequest {
     private String wardName;
     private String address;
     private String paymentMethod;
+    private String paymentProvider;
+    private String returnUrl;
     private List<OrderItemDto> items;
     
     @Data

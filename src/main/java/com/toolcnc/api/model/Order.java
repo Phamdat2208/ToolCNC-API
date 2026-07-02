@@ -52,7 +52,9 @@ public class Order {
     private String wardName;
     private String address;
     
-    private String paymentMethod; // COD, TRANSFER
+    private String paymentMethod; // COD, TRANSFER, ONLINE
+
+    private String paymentProvider; // VNPAY, MOMO
 
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "order")
     @Builder.Default

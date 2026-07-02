@@ -4,6 +4,7 @@ import com.toolcnc.api.dto.OrderRequest;
 import com.toolcnc.api.model.*;
 import com.toolcnc.api.repository.OrderRepository;
 import com.toolcnc.api.repository.ProductRepository;
+import com.toolcnc.api.payment.PaymentAdapter;
 import com.toolcnc.api.repository.ProductVariantRepository;
 import com.toolcnc.api.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +51,30 @@ public class OrderController {
         
         User user = userOpt.get();
         String trackingNum = "TCNC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+
+        if (request.getPaymentMethod() == null || request.getPaymentMethod().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Payment method is required."));
+        }
+
+        String paymentMethod = request.getPaymentMethod().toUpperCase();
+        if (!paymentMethod.equals("COD") && !paymentMethod.equals("TRANSFER") && !paymentMethod.equals("ONLINE")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Unsupported payment method."));
+        }
+        request.setPaymentMethod(paymentMethod);
+
+        if ("ONLINE".equals(paymentMethod)) {
+            if (request.getPaymentProvider() == null || request.getPaymentProvider().isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Payment provider is required for online payment."));
+            }
+            if (request.getReturnUrl() == null || request.getReturnUrl().isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Return URL is required for online payment."));
+            }
+            String provider = request.getPaymentProvider().toUpperCase();
+            if (!provider.equals("VNPAY") && !provider.equals("MOMO")) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Unsupported payment provider."));
+            }
+            request.setPaymentProvider(provider);
+        }
         
         Order newOrder = Order.builder()
                 .user(user)
@@ -62,6 +87,7 @@ public class OrderController {
                 .wardName(request.getWardName())
                 .address(request.getAddress())
                 .paymentMethod(request.getPaymentMethod())
+                .paymentProvider(request.getPaymentProvider())
                 .status("PENDING")
                 .dateCreated(LocalDateTime.now())
                 .lastUpdated(LocalDateTime.now())
@@ -128,11 +154,17 @@ public class OrderController {
         
         Order savedOrder = orderRepository.save(newOrder);
 
-        return ResponseEntity.ok(Map.of(
-            "message", "Order placed successfully",
-            "trackingNumber", savedOrder.getOrderTrackingNumber(),
-            "status", savedOrder.getStatus()
-        ));
+        Map<String, Object> response = new java.util.HashMap<>();
+        response.put("message", "Order placed successfully");
+        response.put("trackingNumber", savedOrder.getOrderTrackingNumber());
+        response.put("status", savedOrder.getStatus());
+
+        if ("ONLINE".equalsIgnoreCase(savedOrder.getPaymentMethod())) {
+            String paymentUrl = PaymentAdapter.generatePaymentUrl(savedOrder, request.getReturnUrl());
+            response.put("paymentUrl", paymentUrl);
+        }
+
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/my-orders")
