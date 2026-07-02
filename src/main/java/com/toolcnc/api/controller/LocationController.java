@@ -22,7 +22,7 @@ public class LocationController {
     }
 
     @GetMapping("/wards")
-    public List<WardResponse> getWards(@RequestParam Integer provinceCode) {
+    public List<WardResponse> getWards(@RequestParam String provinceCode) {
         return locationService.getWards(provinceCode);
     }
 }

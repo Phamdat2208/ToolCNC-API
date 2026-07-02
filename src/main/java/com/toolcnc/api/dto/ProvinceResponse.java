@@ -10,6 +10,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProvinceResponse {
-    private Integer code;
+    private String code;
     private String name;
+    private String nameEn;
+    private String fullName;
+    private String fullNameEn;
+    private String codeName;
 }
