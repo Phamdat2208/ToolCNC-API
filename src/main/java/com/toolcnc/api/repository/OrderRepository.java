@@ -26,4 +26,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // Step 2: Fetch full orders with JOIN FETCH by IDs (no N+1 on orderItems)
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.orderItems WHERE o.id IN :ids ORDER BY o.dateCreated DESC")
     List<Order> findByIdInWithItems(@Param("ids") List<Long> ids);
+
+    @Query("SELECT COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.status = :status")
+    java.math.BigDecimal sumTotalPriceByStatus(@Param("status") String status);
+
+    List<Order> findTop5ByOrderByDateCreatedDesc();
 }
