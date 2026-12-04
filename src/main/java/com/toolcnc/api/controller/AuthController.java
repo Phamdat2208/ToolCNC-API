@@ -157,6 +157,7 @@ public class AuthController {
             org.springframework.security.core.userdetails.UserDetails userDetails =
                     userDetailsService.loadUserByUsername(username);
             String newAccessToken = jwtUtil.generateToken(userDetails);
+            tokenCacheService.saveActiveToken(username, newAccessToken, jwtUtil.getJwtExpirationMs());
 
             // Add new refresh token cookie
             addRefreshTokenCookie(response, newRefreshToken);

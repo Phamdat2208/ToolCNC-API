@@ -16,4 +16,6 @@ public class ProvinceResponse {
     private String fullName;
     private String fullNameEn;
     private String codeName;
+    private String divisionType;
+    private Integer phoneCode;
 }

@@ -33,6 +33,9 @@ public class Ward {
     @Column(name = "code_name")
     private String codeName;
 
+    @Column(name = "division_type")
+    private String divisionType;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "province_code")
     private Province province;

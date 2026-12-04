@@ -35,6 +35,12 @@ public class Province {
     @Column(name = "code_name")
     private String codeName;
 
+    @Column(name = "division_type")
+    private String divisionType;
+
+    @Column(name = "phone_code")
+    private Integer phoneCode;
+
     @Column(name = "administrative_unit_id")
     private Integer administrativeUnitId;
 

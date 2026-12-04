@@ -39,6 +39,8 @@ public class LocationService {
                 .fullName(province.getFullName())
                 .fullNameEn(province.getFullNameEn())
                 .codeName(province.getCodeName())
+                .divisionType(province.getDivisionType())
+                .phoneCode(province.getPhoneCode())
                 .build();
     }
 
@@ -50,6 +52,7 @@ public class LocationService {
                 .fullName(ward.getFullName())
                 .fullNameEn(ward.getFullNameEn())
                 .codeName(ward.getCodeName())
+                .divisionType(ward.getDivisionType())
                 .provinceCode(ward.getProvince() != null ? ward.getProvince().getCode() : null)
                 .build();
     }

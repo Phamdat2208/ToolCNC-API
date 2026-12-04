@@ -16,5 +16,6 @@ public class WardResponse {
     private String fullName;
     private String fullNameEn;
     private String codeName;
+    private String divisionType;
     private String provinceCode;
 }

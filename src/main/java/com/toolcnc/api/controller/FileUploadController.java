@@ -16,7 +16,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/admin/upload")
-@CrossOrigin(origins = "*")
 public class FileUploadController {
 
     private final String uploadDir = "uploads/products/";
