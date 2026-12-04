@@ -15,7 +15,7 @@ spring:
   profiles:
     include: local
 
-  # MySQL
+  # MySQL Workbench
   datasource:
     url: ${DB_URL:jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/toolcnc?sslMode=VERIFY_IDENTITY}
     username: ${DB_USERNAME:39WHCR7S1DbjuU3.root}
