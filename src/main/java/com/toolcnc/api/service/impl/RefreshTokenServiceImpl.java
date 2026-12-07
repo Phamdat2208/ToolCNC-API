@@ -3,6 +3,7 @@ package com.toolcnc.api.service.impl;
 import com.toolcnc.api.model.RefreshToken;
 import com.toolcnc.api.model.User;
 import com.toolcnc.api.repository.RefreshTokenRepository;
+import com.toolcnc.api.security.TokenHasher;
 import com.toolcnc.api.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,9 +12,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -24,6 +22,7 @@ import java.util.UUID;
 public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final TokenHasher tokenHasher;
 
     @Value("${jwt.refresh-expiration-ms:604800000}") // 7 days default
     private long refreshExpirationMs;
@@ -131,21 +130,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     @Override
     public String hashToken(String rawToken) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hexString = new StringBuilder();
-            for (byte b : hash) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) {
-                    hexString.append('0');
-                }
-                hexString.append(hex);
-            }
-            return hexString.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException("SHA-256 not available", e);
-        }
+        return tokenHasher.sha256Hex(rawToken);
     }
 
     @Override
