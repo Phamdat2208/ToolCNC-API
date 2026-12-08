@@ -1,6 +1,8 @@
 package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.QuotationRequest;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.Product;
 import com.toolcnc.api.model.Quotation;
 import com.toolcnc.api.repository.ProductRepository;
@@ -41,7 +43,7 @@ public class QuotationController {
         // Security fix: Resolve product from database to prevent Data Spoofing and Stored XSS via productName
         Product product = productRepository.findById(request.getProductId()).orElse(null);
         if (product == null) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Sản phẩm không tồn tại."));
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Sản phẩm không tồn tại.");
         }
 
         Quotation quotation = Quotation.builder()
@@ -69,7 +71,7 @@ public class QuotationController {
     public ResponseEntity<?> getMyQuotations(org.springframework.security.core.Authentication auth) {
         com.toolcnc.api.model.User user = getAuthenticatedUser(auth);
         if (user == null) {
-            return ResponseEntity.status(401).build();
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
         
         // Tìm theo email của user hiện tại
@@ -95,7 +97,7 @@ public class QuotationController {
         
         String newStatus = statusRequest.get("status");
         if (newStatus == null || newStatus.isBlank()) {
-            return ResponseEntity.badRequest().body("Trạng thái không được để trống");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Trạng thái không được để trống");
         }
 
         return quotationRepository.findById(id)
@@ -104,6 +106,6 @@ public class QuotationController {
                     quotationRepository.save(quotation);
                     return ResponseEntity.ok(Map.of("success", true, "message", "Cập nhật trạng thái thành công"));
                 })
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy yêu cầu báo giá"));
     }
 }

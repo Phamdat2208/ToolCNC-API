@@ -18,10 +18,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
- * Global Response Advice để mã hóa dữ liệu API trên môi trường Production.
+ * Global Response Advice để mã hóa dữ liệu API public trên môi trường Production.
  * Giúp che giấu cấu trúc dữ liệu JSON trong tab Network của trình duyệt.
  */
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.LOWEST_PRECEDENCE)
 @ControllerAdvice
 @RequiredArgsConstructor
 @Slf4j
@@ -45,6 +45,12 @@ public class DataMaskingResponseAdvice implements ResponseBodyAdvice<Object> {
         
         // Tránh lỗi khi body null hoặc đã là chuỗi Base64
         if (body == null || body instanceof String) {
+            return body;
+        }
+
+        // Chỉ áp dụng mã hóa Base64 cho các API public (không cần auth)
+        String path = request.getURI().getPath();
+        if (path == null || !path.startsWith("/api/v1/public/")) {
             return body;
         }
 

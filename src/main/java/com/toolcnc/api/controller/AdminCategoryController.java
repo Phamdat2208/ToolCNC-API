@@ -1,6 +1,8 @@
 package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.CategoryRequest;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.Category;
 import com.toolcnc.api.repository.CategoryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +45,7 @@ public class AdminCategoryController {
             
             if (req.getParentId() != null) {
                 if (req.getParentId().equals(id)) {
-                    return ResponseEntity.badRequest().body(Map.of("message", "Cannot set category as its own parent"));
+                    throw new BusinessException(ErrorCode.BUSINESS_ERROR, "Không thể chọn chính danh mục này làm danh mục cha");
                 }
                 categoryRepository.findById(req.getParentId()).ifPresent(category::setParent);
             } else {
@@ -52,19 +54,19 @@ public class AdminCategoryController {
             
             Category updated = categoryRepository.save(category);
             return ResponseEntity.ok(updated);
-        }).orElse(ResponseEntity.notFound().build());
+        }).orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy danh mục"));
     }
 
     @DeleteMapping("/{id}")
     @CacheEvict(value = "categoryTree", allEntries = true)
     public ResponseEntity<?> deleteCategory(@PathVariable Long id) {
-        return categoryRepository.findById(id).map(category -> {
-            try {
-                categoryRepository.delete(category);
-                return ResponseEntity.ok(Map.of("message", "Deleted successfully"));
-            } catch (Exception e) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Cannot delete category with products attached"));
-            }
-        }).orElse(ResponseEntity.notFound().build());
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy danh mục"));
+        try {
+            categoryRepository.delete(category);
+            return ResponseEntity.ok(Map.of("message", "Deleted successfully"));
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR, "Không thể xóa danh mục đang có sản phẩm");
+        }
     }
 }

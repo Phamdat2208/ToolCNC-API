@@ -2,6 +2,8 @@ package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.ProductRequest;
 import com.toolcnc.api.dto.ProductSummaryDTO;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.Category;
 import com.toolcnc.api.model.Product;
 import com.toolcnc.api.model.ProductImage;
@@ -76,7 +78,7 @@ public class AdminProductController {
     @CacheEvict(value = "categoryTree", allEntries = true)
     public ResponseEntity<?> createProduct(@RequestBody ProductRequest request) {
         if (request.getSku() != null && !request.getSku().isEmpty() && productRepository.existsBySku(request.getSku())) {
-            return ResponseEntity.badRequest().body("Mã SKU đã tồn tại!");
+            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, "Mã SKU đã tồn tại!");
         }
         Product product = mapToProduct(request);
         enrichProductFromRequest(product, request);
@@ -94,7 +96,7 @@ public class AdminProductController {
                 .collect(Collectors.toList());
 
         if (!duplicateNames.isEmpty()) {
-            return ResponseEntity.badRequest().body("Các sản phẩm sau đã tồn tại tên: " + String.join(", ", duplicateNames));
+            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, "Các sản phẩm sau đã tồn tại tên: " + String.join(", ", duplicateNames));
         }
 
         List<Product> products = requests.stream().map(req -> {
@@ -157,7 +159,7 @@ public class AdminProductController {
     public ResponseEntity<?> updateProduct(@PathVariable Long id, @RequestBody ProductRequest req) {
         Optional<Product> optionalProduct = productRepository.findById(id);
         if (optionalProduct.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy sản phẩm");
         }
 
         Product existingProduct = optionalProduct.get();
@@ -246,7 +248,7 @@ public class AdminProductController {
     public ResponseEntity<?> deleteProduct(@PathVariable Long id) {
         Optional<Product> optionalProduct = productRepository.findById(id);
         if (optionalProduct.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy sản phẩm");
         }
 
         Product product = optionalProduct.get();
@@ -261,7 +263,7 @@ public class AdminProductController {
     public ResponseEntity<?> restoreProduct(@PathVariable Long id) {
         Optional<Product> optionalProduct = productRepository.findById(id);
         if (optionalProduct.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy sản phẩm");
         }
 
         Product product = optionalProduct.get();

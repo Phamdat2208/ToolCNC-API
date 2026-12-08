@@ -1,6 +1,8 @@
 package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.ProductSummaryDTO;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.Product;
 import com.toolcnc.api.repository.CategoryRepository;
 import com.toolcnc.api.repository.ProductRepository;
@@ -102,7 +104,7 @@ public class ProductController {
     public ResponseEntity<Product> getProductById(@PathVariable("id") long id) {
         return productRepository.findById(id)
                 .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy sản phẩm"));
     }
 
     private ProductSummaryDTO convertToSummaryDTO(Product p) {

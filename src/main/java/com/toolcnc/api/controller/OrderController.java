@@ -1,6 +1,8 @@
 package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.OrderRequest;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.*;
 import com.toolcnc.api.repository.OrderRepository;
 import com.toolcnc.api.repository.ProductRepository;
@@ -46,32 +48,32 @@ public class OrderController {
         
         Optional<User> userOpt = userRepository.findByUsername(username);
         if (userOpt.isEmpty()) {
-            return ResponseEntity.status(401).body("User not found");
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "User not found");
         }
         
         User user = userOpt.get();
         String trackingNum = "TCNC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
         if (request.getPaymentMethod() == null || request.getPaymentMethod().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Payment method is required."));
+            throw new BusinessException(ErrorCode.INVALID_PAYMENT_METHOD, "Phương thức thanh toán không được để trống");
         }
 
         String paymentMethod = request.getPaymentMethod().toUpperCase();
         if (!paymentMethod.equals("COD") && !paymentMethod.equals("TRANSFER") && !paymentMethod.equals("ONLINE")) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Unsupported payment method."));
+            throw new BusinessException(ErrorCode.INVALID_PAYMENT_METHOD, "Phương thức thanh toán không được hỗ trợ");
         }
         request.setPaymentMethod(paymentMethod);
 
         if ("ONLINE".equals(paymentMethod)) {
             if (request.getPaymentProvider() == null || request.getPaymentProvider().isBlank()) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Payment provider is required for online payment."));
+                throw new BusinessException(ErrorCode.INVALID_PAYMENT_METHOD, "Cổng thanh toán online không được để trống");
             }
             if (request.getReturnUrl() == null || request.getReturnUrl().isBlank()) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Return URL is required for online payment."));
+                throw new BusinessException(ErrorCode.INVALID_PAYMENT_METHOD, "Return URL không được để trống");
             }
             String provider = request.getPaymentProvider().toUpperCase();
             if (!provider.equals("VNPAY") && !provider.equals("MOMO")) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Unsupported payment provider."));
+                throw new BusinessException(ErrorCode.INVALID_PAYMENT_METHOD, "Cổng thanh toán không được hỗ trợ");
             }
             request.setPaymentProvider(provider);
         }
@@ -100,17 +102,17 @@ public class OrderController {
             for (OrderRequest.OrderItemDto itemDto : request.getItems()) {
                 Product product = productRepository.findById(itemDto.getProductId()).orElse(null);
                 if (product == null) {
-                    return ResponseEntity.status(400).body(Map.of("message", "Sản phẩm không tồn tại trong hệ thống."));
+                    throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Sản phẩm không tồn tại trong hệ thống.");
                 }
                 
                 // Stock logic for variants vs simple products
                 if (itemDto.getVariantId() != null) {
                     ProductVariant variant = productVariantRepository.findById(itemDto.getVariantId()).orElse(null);
                     if (variant == null) {
-                        return ResponseEntity.status(400).body(Map.of("message", "Phiên bản sản phẩm không tồn tại."));
+                        throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Phiên bản sản phẩm không tồn tại.");
                     }
                     if (variant.getStock() < itemDto.getQuantity()) {
-                        return ResponseEntity.status(400).body(Map.of("message", "Phiên bản '" + variant.getVariantName() + "' không đủ hàng. Còn lại: " + variant.getStock()));
+                        throw new BusinessException(ErrorCode.OUT_OF_STOCK, "Phiên bản '" + variant.getVariantName() + "' không đủ hàng. Còn lại: " + variant.getStock());
                     }
                     // Deduct variant stock
                     variant.setStock(variant.getStock() - itemDto.getQuantity());
@@ -125,7 +127,7 @@ public class OrderController {
                 } else {
                     int currentStock = product.getTotalStock() != null ? product.getTotalStock() : 10;
                     if (currentStock < itemDto.getQuantity()) {
-                        return ResponseEntity.status(400).body(Map.of("message", "Sản phẩm '" + product.getName() + "' không đủ hàng. Còn lại: " + currentStock));
+                        throw new BusinessException(ErrorCode.OUT_OF_STOCK, "Sản phẩm '" + product.getName() + "' không đủ hàng. Còn lại: " + currentStock);
                     }
                     // Deduct product stock
                     product.setTotalStock(currentStock - itemDto.getQuantity());
@@ -173,12 +175,12 @@ public class OrderController {
             @RequestParam(defaultValue = "10") int size) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
-            return ResponseEntity.status(401).body(Map.of("message", "Unauthorized"));
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
 
         Optional<User> userOpt = userRepository.findByUsername(auth.getName());
         if (userOpt.isEmpty()) {
-            return ResponseEntity.status(404).body(Map.of("message", "User not found"));
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "User not found");
         }
 
         org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size);
@@ -207,12 +209,12 @@ public class OrderController {
             @RequestParam(defaultValue = "10") int size) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
-            return ResponseEntity.status(401).body(Map.of("message", "Unauthorized"));
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
 
         Optional<User> userOpt = userRepository.findByUsername(auth.getName());
         if (userOpt.isEmpty() || !userOpt.get().getRole().name().equals("ADMIN")) {
-            return ResponseEntity.status(403).body(Map.of("message", "Forbidden"));
+            throw new BusinessException(ErrorCode.FORBIDDEN);
         }
 
         org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size);
@@ -314,17 +316,17 @@ public class OrderController {
     public ResponseEntity<?> updateOrderStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) {
-            return ResponseEntity.status(401).body(Map.of("message", "Unauthorized"));
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
 
         Optional<User> userOpt = userRepository.findByUsername(auth.getName());
         if (userOpt.isEmpty() || !userOpt.get().getRole().name().equals("ADMIN")) {
-            return ResponseEntity.status(403).body(Map.of("message", "Forbidden"));
+            throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         
         Optional<Order> orderOpt = orderRepository.findById(id);
         if (orderOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn hàng");
         }
         
         Order order = orderOpt.get();
@@ -368,7 +370,7 @@ public class OrderController {
             orderRepository.save(order);
             return ResponseEntity.ok(Map.of("message", "Order status updated successfully", "newStatus", order.getStatus()));
         }
-        return ResponseEntity.badRequest().body(Map.of("message", "Status is required"));
+        throw new BusinessException(ErrorCode.INVALID_ORDER_STATE, "Trạng thái đơn hàng không được để trống");
     }
 
     @PutMapping("/{id}/cancel")
@@ -376,26 +378,26 @@ public class OrderController {
     public ResponseEntity<?> cancelOrder(@PathVariable Long id, @RequestBody Map<String, String> payload) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) {
-            return ResponseEntity.status(401).body(Map.of("message", "Unauthorized"));
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
 
         Optional<User> userOpt = userRepository.findByUsername(auth.getName());
         if (userOpt.isEmpty()) {
-            return ResponseEntity.status(404).body(Map.of("message", "User not found"));
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "User not found");
         }
 
         Optional<Order> orderOpt = orderRepository.findById(id);
         if (orderOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn hàng");
         }
 
         Order order = orderOpt.get();
         if (!order.getUser().getId().equals(userOpt.get().getId())) {
-             return ResponseEntity.status(403).body(Map.of("message", "Bạn không có quyền thao tác trên đơn hàng này"));
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Bạn không có quyền thao tác trên đơn hàng này");
         }
 
         if (!"PENDING".equals(order.getStatus())) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Bạn chỉ có thể hủy những đơn hàng đang chờ xử lý. Vui lòng liên hệ quản trị viên."));
+            throw new BusinessException(ErrorCode.INVALID_ORDER_STATE, "Bạn chỉ có thể hủy những đơn hàng đang chờ xử lý. Vui lòng liên hệ quản trị viên.");
         }
 
         // Hoàn lại kho
@@ -435,7 +437,7 @@ public class OrderController {
     public ResponseEntity<?> trackOrder(@PathVariable String trackingNumber) {
         Optional<Order> orderOpt = orderRepository.findByOrderTrackingNumber(trackingNumber);
         if (orderOpt.isEmpty()) {
-            return ResponseEntity.status(404).body(Map.of("message", "Không tìm thấy đơn hàng với mã tra cứu: " + trackingNumber));
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn hàng với mã tra cứu: " + trackingNumber);
         }
 
         Order order = orderOpt.get();

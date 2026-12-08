@@ -2,6 +2,8 @@ package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.CartItemResponseDTO;
 import com.toolcnc.api.dto.CartRequest;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.User;
 import com.toolcnc.api.repository.UserRepository;
 import com.toolcnc.api.service.CartService;
@@ -31,7 +33,7 @@ public class CartController {
     @GetMapping
     public ResponseEntity<List<CartItemResponseDTO>> getMyCart(Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         List<CartItemResponseDTO> cartItems = cartService.getMyCart(user);
         return ResponseEntity.ok(cartItems);
@@ -40,36 +42,36 @@ public class CartController {
     @PostMapping
     public ResponseEntity<?> addToCart(@Valid @RequestBody CartRequest request, Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         try {
             CartItemResponseDTO savedItem = cartService.addToCart(request, user);
             return ResponseEntity.ok(savedItem);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR, e.getMessage());
         }
     }
 
     @PutMapping("/{id:\\d+}")
     public ResponseEntity<?> updateCartItem(@PathVariable Long id, @Valid @RequestBody CartRequest request, Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         try {
             CartItemResponseDTO updatedItem = cartService.updateCartItem(id, request, user);
             return ResponseEntity.ok(updatedItem);
         } catch (IllegalArgumentException e) {
             if ("Not authorized".equals(e.getMessage()) || "Cart item not found".equals(e.getMessage())) {
-                return ResponseEntity.notFound().build();
+                throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy sản phẩm trong giỏ hàng");
             }
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR, e.getMessage());
         }
     }
 
     @DeleteMapping("/{id:\\d+}")
     public ResponseEntity<?> removeCartItem(@PathVariable Long id, Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         cartService.removeCartItem(id, user);
         return ResponseEntity.ok(Map.of("message", "Removed item from cart"));
@@ -78,7 +80,7 @@ public class CartController {
     @DeleteMapping("/clear")
     public ResponseEntity<?> clearCart(Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         cartService.clearCart(user);
         return ResponseEntity.ok(Map.of("message", "Cart cleared completely"));

@@ -1,5 +1,6 @@
 package com.toolcnc.api.controller;
 
+import com.toolcnc.api.annotation.IgnoreResponseWrapper;
 import com.toolcnc.api.model.Order;
 import com.toolcnc.api.repository.OrderRepository;
 import com.toolcnc.api.payment.PaymentAdapter;
@@ -11,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
+@IgnoreResponseWrapper
 @RestController
 @RequestMapping("/api/v1/payments")
 public class PaymentCallbackController {

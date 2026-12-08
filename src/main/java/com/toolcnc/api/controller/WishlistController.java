@@ -1,6 +1,8 @@
 package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.WishlistItemResponseDTO;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.User;
 import com.toolcnc.api.repository.UserRepository;
 import com.toolcnc.api.service.WishlistService;
@@ -29,7 +31,7 @@ public class WishlistController {
     @GetMapping
     public ResponseEntity<List<WishlistItemResponseDTO>> getMyWishlist(Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         List<WishlistItemResponseDTO> items = wishlistService.getMyWishlist(user);
         return ResponseEntity.ok(items);
@@ -38,7 +40,7 @@ public class WishlistController {
     @PostMapping("/{productId}")
     public ResponseEntity<?> toggleWishlist(@PathVariable Long productId, Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         try {
             WishlistItemResponseDTO result = wishlistService.toggleWishlist(productId, user);
@@ -48,14 +50,14 @@ public class WishlistController {
                 return ResponseEntity.ok(Map.of("added", true, "message", "Added to wishlist"));
             }
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR, e.getMessage());
         }
     }
 
     @DeleteMapping("/{productId}")
     public ResponseEntity<?> removeFromWishlist(@PathVariable Long productId, Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         wishlistService.removeFromWishlist(productId, user);
         return ResponseEntity.ok(Map.of("message", "Removed from wishlist"));
@@ -64,7 +66,7 @@ public class WishlistController {
     @DeleteMapping("/clear")
     public ResponseEntity<?> clearWishlist(Authentication auth) {
         User user = getAuthenticatedUser(auth);
-        if (user == null) return ResponseEntity.status(401).build();
+        if (user == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 
         wishlistService.clearWishlist(user);
         return ResponseEntity.ok(Map.of("message", "Wishlist cleared"));

@@ -1,6 +1,7 @@
 package com.toolcnc.api.controller;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -24,7 +25,7 @@ public class FileUploadController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> uploadImage(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
-            return ResponseEntity.badRequest().body("File is empty");
+            throw new BusinessException(ErrorCode.FILE_EMPTY);
         }
 
         String originalFilename = file.getOriginalFilename();
@@ -47,7 +48,7 @@ public class FileUploadController {
             return ResponseEntity.ok(Map.of("url", fileUrl, "filename", newFilename));
 
         } catch (IOException e) {
-            return ResponseEntity.internalServerError().body("Could not save file: " + e.getMessage());
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Không thể lưu file: " + e.getMessage());
         }
     }
 }

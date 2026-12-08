@@ -1,5 +1,7 @@
 package com.toolcnc.api.controller;
 
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.Brand;
 import com.toolcnc.api.repository.BrandRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,6 @@ public class BrandController {
     public ResponseEntity<Brand> getBrandById(@PathVariable Long id) {
         return brandRepository.findById(id)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy thương hiệu"));
     }
 }

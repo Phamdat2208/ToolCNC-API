@@ -4,6 +4,8 @@ import com.toolcnc.api.dto.JwtResponse;
 import com.toolcnc.api.dto.LoginRequest;
 import com.toolcnc.api.dto.ProfileUpdateRequest;
 import com.toolcnc.api.dto.RegisterRequest;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.Role;
 import com.toolcnc.api.model.User;
 import com.toolcnc.api.model.UserStatus;
@@ -63,11 +65,11 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
         if (userRepository.existsByUsername(registerRequest.getUsername())) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Error: Username is already taken!"));
+            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, "Tên đăng nhập đã được sử dụng");
         }
 
         if (userRepository.existsByEmail(registerRequest.getEmail())) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Error: Email is already in use!"));
+            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, "Email đã được sử dụng");
         }
 
         // Create new user's account
@@ -91,24 +93,21 @@ public class AuthController {
         Optional<User> userOpt = userRepository.findByUsername(loginRequest.getUsername());
 
         if (userOpt.isEmpty() || !passwordEncoder.matches(loginRequest.getPassword(), userOpt.get().getPassword())) {
-            return ResponseEntity.status(401).body(Map.of("message", "Incorrect username or password"));
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
 
         User user = userOpt.get();
         if (user.getStatus() == UserStatus.LOCKED) {
-            return ResponseEntity.status(403).body(Map.of("message", "Tài khoản đã bị khóa"));
+            throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
         }
         if (user.getStatus() == UserStatus.DELETED) {
-            return ResponseEntity.status(404).body(Map.of("message", "User not found"));
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Tài khoản không tồn tại");
         }
         final org.springframework.security.core.userdetails.UserDetails userDetails =
                 userDetailsService.loadUserByUsername(user.getUsername());
 
         if (!loginRequest.isForceLogin() && tokenCacheService.hasActiveSession(user.getUsername())) {
-            return ResponseEntity.status(409).body(Map.of(
-                    "error_code", "CONCURRENT_LOGIN_DETECTED",
-                    "message", "Tài khoản này đang được đăng nhập ở một nơi khác, bạn có muốn tiếp tục?"
-            ));
+            throw new BusinessException(ErrorCode.CONCURRENT_LOGIN_DETECTED);
         }
 
         // If force login, send logout event to previous session
@@ -140,10 +139,7 @@ public class AuthController {
         String refreshToken = extractRefreshTokenFromCookie(request);
 
         if (refreshToken == null) {
-            return ResponseEntity.status(401).body(Map.of(
-                    "error", "INVALID_REFRESH_TOKEN",
-                    "message", "Refresh token không hợp lệ hoặc đã hết hạn"
-            ));
+            throw new BusinessException(ErrorCode.TOKEN_EXPIRED, "Refresh token không hợp lệ hoặc đã hết hạn");
         }
 
         try {
@@ -167,10 +163,7 @@ public class AuthController {
                     "expiresIn", jwtExpirationMs / 1000
             ));
         } catch (RuntimeException e) {
-            return ResponseEntity.status(401).body(Map.of(
-                    "error", "INVALID_REFRESH_TOKEN",
-                    "message", "Refresh token không hợp lệ hoặc đã hết hạn"
-            ));
+            throw new BusinessException(ErrorCode.TOKEN_EXPIRED, "Refresh token không hợp lệ hoặc đã hết hạn");
         }
     }
 
@@ -195,12 +188,12 @@ public class AuthController {
     public ResponseEntity<?> getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
-            return ResponseEntity.status(401).body(Map.of("message", "Unauthorized"));
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
 
         Optional<User> userOpt = userRepository.findByUsername(auth.getName());
         if (userOpt.isEmpty()) {
-            return ResponseEntity.status(404).body(Map.of("message", "User not found"));
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy người dùng");
         }
 
         User user = userOpt.get();
@@ -219,12 +212,12 @@ public class AuthController {
     public ResponseEntity<?> updateProfile(@RequestBody ProfileUpdateRequest profileRequest) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
-            return ResponseEntity.status(401).body(Map.of("message", "Unauthorized"));
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
 
         Optional<User> userOpt = userRepository.findByUsername(auth.getName());
         if (userOpt.isEmpty()) {
-            return ResponseEntity.status(404).body(Map.of("message", "User not found"));
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy người dùng");
         }
 
         User user = userOpt.get();

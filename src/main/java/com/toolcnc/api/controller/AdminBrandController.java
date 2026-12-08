@@ -1,6 +1,8 @@
 package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.BrandRequest;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.Brand;
 import com.toolcnc.api.repository.BrandRepository;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +38,7 @@ public class AdminBrandController {
     @CacheEvict(value = "brands", allEntries = true)
     public ResponseEntity<?> createBrand(@Valid @RequestBody BrandRequest request) {
         if (brandRepository.findByName(request.getName()).isPresent()) {
-            return ResponseEntity.badRequest().body("Tên thương hiệu đã tồn tại!");
+            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, "Tên thương hiệu đã tồn tại!");
         }
         Brand brand = Brand.builder()
                 .name(request.getName())
@@ -54,16 +56,16 @@ public class AdminBrandController {
             brand.setLogoUrl(request.getLogoUrl());
             brand.setDescription(request.getDescription());
             return ResponseEntity.ok(brandRepository.save(brand));
-        }).orElse(ResponseEntity.notFound().build());
+        }).orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy thương hiệu"));
     }
 
     @DeleteMapping("/{id}")
     @CacheEvict(value = "brands", allEntries = true)
     public ResponseEntity<?> deleteBrand(@PathVariable Long id) {
-        if (brandRepository.existsById(id)) {
-            brandRepository.deleteById(id);
-            return ResponseEntity.ok().build();
+        if (!brandRepository.existsById(id)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy thương hiệu");
         }
-        return ResponseEntity.notFound().build();
+        brandRepository.deleteById(id);
+        return ResponseEntity.ok().build();
     }
 }

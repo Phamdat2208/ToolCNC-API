@@ -1,6 +1,8 @@
 package com.toolcnc.api.controller;
 
 import com.toolcnc.api.dto.AdminUserDTO;
+import com.toolcnc.api.exception.BusinessException;
+import com.toolcnc.api.exception.ErrorCode;
 import com.toolcnc.api.model.UserStatus;
 import com.toolcnc.api.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +45,7 @@ public class AdminUserController {
             UserStatus userStatus = UserStatus.valueOf(status.trim().toUpperCase());
             return ResponseEntity.ok(userRepository.findByStatus(userStatus, pageable).map(AdminUserDTO::fromEntity));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Trạng thái người dùng không hợp lệ");
         }
     }
 
@@ -54,7 +56,7 @@ public class AdminUserController {
                     user.setStatus(UserStatus.LOCKED);
                     return ResponseEntity.ok(AdminUserDTO.fromEntity(userRepository.save(user)));
                 })
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy người dùng"));
     }
 
     @PostMapping("/{id}/unlock")
@@ -64,7 +66,7 @@ public class AdminUserController {
                     user.setStatus(UserStatus.ACTIVE);
                     return ResponseEntity.ok(AdminUserDTO.fromEntity(userRepository.save(user)));
                 })
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy người dùng"));
     }
 
     /**
@@ -78,6 +80,6 @@ public class AdminUserController {
                     userRepository.save(user);
                     return ResponseEntity.noContent().build();
                 })
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy người dùng"));
     }
 }
