@@ -7,19 +7,21 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
- * Global Response Advice để mã hóa dữ liệu API public trên môi trường Production.
- * Giúp che giấu cấu trúc dữ liệu JSON trong tab Network của trình duyệt.
+ * Global Response Advice để mã hóa dữ liệu các API cần xác thực (auth) trên môi trường Production.
+ * Các API public (không cần auth) được bỏ qua để trả JSON thuần.
  */
 @Order(Ordered.LOWEST_PRECEDENCE)
 @ControllerAdvice
@@ -43,14 +45,21 @@ public class DataMaskingResponseAdvice implements ResponseBodyAdvice<Object> {
                                   Class<? extends HttpMessageConverter<?>> selectedConverterType,
                                   ServerHttpRequest request, ServerHttpResponse response) {
         
-        // Tránh lỗi khi body null hoặc đã là chuỗi Base64
-        if (body == null || body instanceof String) {
+        // Tránh lỗi khi body null, đã là chuỗi Base64, hoặc là stream/binary/HTML
+        if (body == null
+                || body instanceof String
+                || body instanceof SseEmitter
+                || body instanceof Resource
+                || body instanceof byte[]) {
+            return body;
+        }
+        if (selectedContentType != null && MediaType.TEXT_HTML.isCompatibleWith(selectedContentType)) {
             return body;
         }
 
-        // Chỉ áp dụng mã hóa Base64 cho các API public (không cần auth)
+        // Bỏ qua các API public (không cần auth); chỉ áp dụng mã hóa cho các API cần auth
         String path = request.getURI().getPath();
-        if (path == null || !path.startsWith("/api/v1/public/")) {
+        if (isPublicApi(path)) {
             return body;
         }
 
@@ -75,5 +84,18 @@ public class DataMaskingResponseAdvice implements ResponseBodyAdvice<Object> {
 
         // Nếu tính năng bị tắt (Local), trả về body gốc (JSON thuần)
         return body;
+    }
+
+    private boolean isPublicApi(String path) {
+        if (path == null) {
+            return true;
+        }
+        return path.startsWith("/api/v1/public/")
+                || path.startsWith("/api/v1/payments/")
+                || path.startsWith("/error")
+                || path.equals("/api/v1/auth/login")
+                || path.equals("/api/v1/auth/register")
+                || path.equals("/api/v1/auth/refresh")
+                || path.equals("/api/v1/auth/logout");
     }
 }
